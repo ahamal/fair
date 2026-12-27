@@ -203,10 +203,12 @@
 
     /* ---- Clearing ---- */
 
+    /* How long a crowded moment takes, compared with normal. The 3D view changes this. */
+    pace() { return 1; }
     async _clear(p) {
       // Steps of a chain keep a minimum distance. Closer together, the board would flicker.
       const early = p.step > 1 && !p.seeds ? T.gap - (this.clock.t - this.lastClear) : 0; if (early > 0) await this.clock.wait(early); if (!p.seeds) this.lastClear = this.clock.t; if (this.skipping) return;
-      const c = this.clock, k = Math.max(T.floor, 1 - T.chain * (Math.max(1, p.step) - 1)), t0 = c.t, ev = p.ev.map((e, i) => [e, i]).sort((x, y) => x[0].t - y[0].t || x[1] - y[1]);
+      const c = this.clock, k = Math.max(T.floor, 1 - T.chain * (Math.max(1, p.step) - 1)) * this.pace(p), t0 = c.t, ev = p.ev.map((e, i) => [e, i]).sort((x, y) => x[0].t - y[0].t || x[1] - y[1]);
       this.gusts = []; if (p.ev.some((e) => e.e === 'prism' && e.turnInto)) this.fx.soft = 3; let big = false, sum = 0, sx = 0, sy = 0, n = 0; const groups = p.ev.filter((e) => e.e === 'match');
       for (const [e] of ev) {
         c.at(t0 + e.t * k, () => this._event(e, k, p)); if (/^(gust|thunder|comet|prism|combo|wave)$/.test(e.e)) big = true;

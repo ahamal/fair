@@ -163,10 +163,11 @@ All of steps 1 to 5 are done. What turned out differently:
 
 - **The board has its own light.** At first each place lit the sprites, and they looked different everywhere. Now a sun is the same sun in all six places.
 - **A limiter for light.** The more light is on screen, the gentler each new glow becomes, recovering slowly, like an eye. Without it some big pairs reached four flashes in a second.
-- **The board is drawn before the landscape**, so nothing hidden behind it is painted. With lighter edge smoothing this took a large, sharp screen from 29 to 16 ms a frame.
+- **The board is drawn before the landscape**, so nothing hidden behind it is painted. With lighter edge smoothing this roughly halved the time a large, sharp screen needs.
 - **The Squall is crossing winds and a storm**, not a separate tornado, and the Sunburst's clouds do not part yet. Both could still be added.
+- **The flash test itself was improved.** It used to look at scattered pixels, so a thin bolt could pass for a flashing patch. Now it averages every pixel, for 2D and 3D alike.
 - **Not possible to test here:** a real phone. Heat, battery and the feel of it are open.
 
-Measured on an M1 computer: 16 ms a frame at 1440 by 900 on a sharp screen, 7 ms at phone size. All 60 levels were won in 3D by a simulated player with no errors and no wrong pictures. It also ran in Safari on a simulated iPhone 16 Pro.
+Measured on an M1 computer: 9 ms a frame at 1440 by 900 on a sharp screen and 4 ms at phone size when the computer is otherwise idle, about double when it is busy. All 60 levels were won in 3D by a simulated player with no errors and no wrong pictures. It also ran in Safari on a simulated iPhone 16 Pro.
 
 Research notes: `research_notes/Fairweather in 3D/` (tools, effects, play and comfort).

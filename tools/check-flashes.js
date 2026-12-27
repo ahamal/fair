@@ -18,7 +18,10 @@ window.B8 = Array(8).fill('........'); window.put = (b, r, c, ch) => b.map((row,
 game.hold = true; game.store = () => {}; game.log = [];
 const GW = 64, GH = 48, cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const cx = cv.getContext('2d', { willReadFrequently: true });
 const lin = new Float32Array(256).map((_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-window.look = () => { cx.drawImage((game.view3 || game).canvas, 0, 0, GW, GH); const d = cx.getImageData(0, 0, GW, GH).data, L = new Float32Array(GW * GH); for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]]; return L; };
+/* Halve the picture step by step, so every pixel counts. Shrinking it in one go looks at
+   scattered pixels only, and then a thin bolt can pass for a whole flashing patch. */
+const half = [1024, 512, 256, 128].map((w) => { const c = document.createElement('canvas'); c.width = w; c.height = w * 0.75; return [c, c.getContext('2d')]; });
+window.look = () => { let from = (game.view3 || game).canvas; for (const [c, g] of half) { g.drawImage(from, 0, 0, c.width, c.height); from = c; } cx.drawImage(from, 0, 0, GW, GH); const d = cx.getImageData(0, 0, GW, GH).data, L = new Float32Array(GW * GH); for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]]; return L; };
 window.record = async (ms, stop) => { const f = []; for (let t = 0; t < ms && !(stop && stop()); t += 1000 / 60) { game.tick(1000 / 60); f.push(look()); await flush(); } return f; };
 window.flashes = (frames) => {
   const T = frames.length, sx = GW / innerWidth, sy = GH / innerHeight; let worst = 0, at = 0, swing = 0;
