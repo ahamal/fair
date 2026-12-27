@@ -2,7 +2,7 @@
    A simulated player goes through all 60 levels while we check that the picture always
    matches the rules, the counters are right, nothing fails, and nothing is requested from
    the internet. Then it leaves a level half way and comes back.
-   Run with: node tools/check-screen.js */
+   Run with: node tools/check-screen.js, or add 3d for the 3D view */
 'use strict';
 const open = require('./browser.js');
 const HELP = `
@@ -12,7 +12,7 @@ window.until = async (f, max = 60000) => { let t = 0; while (!f() && t < max) { 
 window.step = async () => { if (game.game.meter >= FW.METER_MAX) game.act('burst'); else { game.hint(); const c = game.stage.pointAt.cells; c.length > 1 ? game.turn('swap', c[0], c[1]) : game.turn('tap', c[0]); } await flush(); await until(() => !game.stage.busy); if (!game.over) await run(900); };
 game.hold = true; game.sound.unlock(); for (const l of FW.LEVELS) if (l.teach) game.save.seen[l.teach.key] = 1;`;
 (async () => {
-  const problems = [], page = await open(); await page.run(HELP);
+  const problems = [], page = await open(); if (process.argv.includes('3d')) await page.run('await game.setView(true); if (!game.view3) throw new Error("3D did not start")'); await page.run(HELP);
   await page.run('const end = game.gfx.end.bind(game.gfx); let n = 0; game.gfx.end = (d) => { if (++n % 30 === 0) end(d); };');
   let turns = 0, tries = 0, longest = 0;
   for (let id = 1; id <= 60; id++) {

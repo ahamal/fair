@@ -6,11 +6,11 @@
   const KEY = 'fairweather.1';
 
   const calm = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DEFAULTS = () => ({ stars: {}, best: {}, losses: {}, skipped: {}, seen: {}, now: null, set: { music: 0.7, sounds: 0.9, full: !calm(), shake: !calm(), flash: true, drift: !calm(), buzz: true, mute: false } });
+  const DEFAULTS = () => ({ stars: {}, best: {}, losses: {}, skipped: {}, seen: {}, now: null, set: { music: 0.7, sounds: 0.9, full: !calm(), shake: !calm(), flash: true, drift: !calm(), buzz: true, mute: false, view3: false } });
 
   class App {
     constructor() {
-      this.save = this._read(); this.canvas = document.querySelector('#c'); this.gfx = new FW.Gfx(this.canvas); this.fx = new FW.Fx(this.gfx); this.sound = new FW.Sound(); this.stage = new FW.Stage(this.gfx, this.fx, this.sound); this.ui = new FW.Ui(this); this.life = new FW.Life(this.gfx);
+      this.save = this._read(); this.canvas = document.querySelector('#c'); this.gfx = this.flat = new FW.Gfx(this.canvas); this.fx = new FW.Fx(this.gfx); this.sound = new FW.Sound(); this.stage = new FW.Stage(this.gfx, this.fx, this.sound); this.ui = new FW.Ui(this); this.life = new FW.Life(this.gfx);
       this.mode = 'title'; this.clearTo = 1; this.warmTo = 0; this.last = 0; this.idle = 0; this.slow = 0; this.frames = 0;
       const h = this.stage.hooks; h.goal = (i, left) => { if (this.ui.goal(i, left)) this.sound.goalDone(); }; h.score = (n) => this.ui.score(n); h.meter = (v) => this.ui.meter(v); h.moves = (n) => this.ui.moves(n); h.word = (t, k) => this.ui.word(t, k); h.target = (i) => this.ui.goalAt(i); h.movesAt = () => this.ui.movesAt(); h.flier = (n) => this.ui.flier(n);
       if (root.navigator.maxTouchPoints > 0 && Math.min(root.innerWidth, root.innerHeight) < 600) this.fx.max = 400; // phones
@@ -23,7 +23,7 @@
     /* A damaged or outdated save must never stop the game from opening. */
     _mend(s, d) { for (const k of ['stars', 'best', 'losses', 'skipped', 'seen']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k]; const n = s.now; if (!n || !LEVELS[n.id - 1] || !Array.isArray(n.log) || typeof n.seed !== 'number' || !n.log.every((a) => Array.isArray(a) && a.length && a.every(Number.isInteger))) s.now = null; for (const k of ['music', 'sounds']) if (!(s.set[k] >= 0 && s.set[k] <= 1)) s.set[k] = d.set[k]; return s; }
     store() { try { root.localStorage.setItem(KEY, JSON.stringify(this.save)); } catch (e) { /* storage is full or blocked */ } }
-    setting(k, v) { this.save.set[k] = v; if ((k === 'music' || k === 'sounds') && v > 0) this.save.set.mute = false; this._apply(); this.store(); if (k === 'sounds') this.sound.click(); }
+    setting(k, v) { if (k === 'view3') { this.setView(v); return; } this.save.set[k] = v; if ((k === 'music' || k === 'sounds') && v > 0) this.save.set.mute = false; this._apply(); this.store(); if (k === 'sounds') this.sound.click(); }
     _apply() { const s = this.save.set; this.fx.amount = s.full ? 1 : 0.25; this.life && (this.life.amount = s.full ? 1 : 0.35); this.gfx.wavesOn = s.full; this.stage.shakeOn = s.shake && s.full; this.stage.flashOn = s.flash; this.gfx.still = !s.drift; this.sound.vibrate = s.buzz; this.sound.setVolume('music', s.mute ? 0 : s.music); this.sound.setVolume('sounds', s.mute ? 0 : s.sounds); this.ui.muted(s.mute || (!s.music && !s.sounds)); document.body.classList.toggle('calm', !s.full); }
 
     isOpen(id) { return id === 1 || !!this.save.stars[id] || !!this.save.stars[id - 1] || !!this.save.skipped[id - 1]; }
@@ -32,14 +32,40 @@
     /* ---- Starting up ---- */
     async start() {
       this.resize(); const n = this.save.now ? this.save.now.id : this.nextLevel(); this.world = WORLDS[LEVELS[n - 1].world].id; this.sound.world = this.world;
-      await Promise.all([this.gfx.load(), this.gfx.setPlace(this.world)]); this.sound.prepare(); this.toTitle(); document.body.classList.add('ready'); root.requestAnimationFrame((t) => this.frame(t)); setTimeout(() => this.ui._pictures(), 1200); // the pictures for the map and the cards
+      await Promise.all([this.gfx.load(), this.gfx.setPlace(this.world)]); this.sound.prepare(); this.toTitle(); const fell = this._fell(); if (this.save.set.view3 && !fell) await this.setView(true, true); document.body.classList.add('ready'); if (fell) this.ui.note('3D closed unexpectedly last time, so the game is back in 2D. You can switch it on again.'); root.requestAnimationFrame((t) => this.frame(t)); setTimeout(() => this.ui._pictures(), 1200); // the pictures for the map and the cards
     }
-    resize() { const w = root.innerWidth, h = root.innerHeight; document.body.classList.toggle('wide', w / h > 1.12); this.gfx.resize(w, h); if (this.game && !this.ui_hidden()) this.stage.layout(this.slot()); if (this.mode === 'map') this.ui._trails(); }
+    resize() { const w = root.innerWidth, h = root.innerHeight; document.body.classList.toggle('wide', w / h > 1.12); this.gfx.resize(w, h); if (this.game && !this.ui_hidden()) this.stage.layout(this.slot()); if (this.mode === 'map') this.ui._trails(); this._frame3(); }
+    /* ---- 2D and 3D: two ways to see the same game ---- */
+    async setView(on, quiet) {
+      if (this.switching || !!this.view3 === !!on) { this.save.set.view3 = !!on && !this.switching; this.ui.viewSet(!!this.view3); return; } this.switching = true; const body = document.body;
+      try {
+        if (on) {
+          if (!quiet) { body.classList.add('building'); await new Promise((r) => setTimeout(r, 60)); } this._mark('open');
+          for (const f of ['three.min', 'toy', 'world', 'places', 'fx3', 'stage3']) if (!document.querySelector(`script[src="three/${f}.js"]`)) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = `three/${f}.js`; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('The 3D files did not load')); }; document.head.append(s); });
+          const T = FW.T3, c = document.createElement('canvas'), small = Math.min(root.innerWidth, root.innerHeight) < 600 && root.navigator.maxTouchPoints > 0; c.id = 'c3'; c.setAttribute('aria-hidden', 'true'); this.canvas.after(c); T.detail = small ? 0.5 : 1;
+          const w = new T.World(c, this.flat); w.fine = small ? 1 : 2; w.maxDpr = 2; w.tall = root.innerHeight > root.innerWidth; w.clear = this.gfx.clear; await w.load(); w.resize(root.innerWidth, root.innerHeight); await w.setPlace(this.world); c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (this.view3) { this.setView(false); this.ui.note('The 3D picture stopped, so the game switched to 2D.'); } });
+          await this._still(); const fx = new T.Fx3(w); this._swap(w, fx, new T.Stage3(w, fx, this.sound), new T.Life3(w)); w.warm3(); this.view3 = w; this.fx.max = small ? 420 : 1300; this.noWatch = false; this.slow = 0; this.flat.rest(); this._frame3(); body.classList.add('three');
+        } else {
+          const old = this.view3, fx = new FW.Fx(this.flat); await this._still(); this.view3 = null; await this.flat.wake(this.world); this._swap(this.flat, fx, new FW.Stage(this.flat, fx, this.sound), new FW.Life(this.flat)); this.noWatch = false; body.classList.remove('three'); this.resize(); setTimeout(() => { old.dispose(); old.canvas.remove(); }, 420); this._mark('closed');
+        }
+        this.save.set.view3 = !!on;
+      } catch (e) { console.warn(e); const c = document.querySelector('#c3'); if (c) c.remove(); if (this.gfx !== this.flat) { this.view3 = null; await this.flat.wake(this.world); const fx = new FW.Fx(this.flat); this._swap(this.flat, fx, new FW.Stage(this.flat, fx, this.sound), new FW.Life(this.flat)); } this.view3 = null; body.classList.remove('three'); this.save.set.view3 = false; this._mark('closed'); this.ui.note('This device could not start the 3D view, so the game stays in 2D.'); }
+      this.switching = false; body.classList.remove('building'); this.store(); this.ui.viewSet(!!this.view3);
+    }
+    /* A turn that is still playing out finishes first. */
+    async _still() { if (this.stage.busy) this.stage.skip(); for (let i = 0; i < 200 && this.stage.busy; i++) await new Promise((r) => setTimeout(r, 25)); }
+    _swap(gfx, fx, stage, life) { const old = this.stage; for (const k of ['clear', 'warm', 'lean', 'leanTo']) gfx[k] = this.gfx[k]; stage.hooks = old.hooks; stage.joy = old.joy; for (const f of old.fliers) if (f.el) f.el.remove(); this.gfx = gfx; this.fx = fx; this.life = life; this.stage = stage; this._apply(); if (this.onView) this.onView(); if (this.game && this.mode === 'play') { const joy = old.joy; stage.load(this.game, this.level, this.slot(), false); stage.joy = joy; } }
+    /* Away from the board, the camera looks at the landscape from a comfortable distance. */
+    _frame3() { const g = this.view3; if (!g || (this.game && this.mode === 'play')) return; const w = root.innerWidth, h = root.innerHeight, u = Math.min(w / 8.6, h / 10.4); g.fit(w / 2 - u * 4, h * 0.47 - u * 4, u, 8, 8); }
+    /* A note that is cleared when the page closes properly. If it is still there, 3D crashed. */
+    _mark(v) { try { root.localStorage.setItem(KEY + '.3d', v); } catch (e) { /* no storage */ } }
+    _fell() { let v = null; try { v = root.localStorage.getItem(KEY + '.3d'); } catch (e) { /* no storage */ } if (v !== 'open') return false; this._mark('closed'); this.save.set.view3 = false; this.store(); return true; }
+
     ui_hidden() { return document.querySelector('#play').hidden; }
     slot() { const r = document.querySelector('#slot').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
 
     frame(t) {
-      root.requestAnimationFrame((q) => this.frame(q)); if (this.hold) return; const raw = t - this.last || 16; this.last = t; this.tick(Math.min(raw, 60), raw);
+      root.requestAnimationFrame((q) => this.frame(q)); if (this.hold) return; if (this.view3 && this.idle > 2500 && !this.stage.busy && !this.ui.open && this.mode === 'play' && (this.half = !this.half)) return; /* 3D rests at half speed while you think */ const raw = this.view3 && this.idle > 2500 ? Math.min(16, t - this.last) : t - this.last || 16, gap = Math.min(t - this.last || 16, 60); this.last = t; this.tick(gap, raw);
     }
     /* One step of everything. Tests call this directly. */
     tick(dt, raw = dt) {
@@ -55,8 +81,8 @@
     _watch(ms) { if (document.hidden || ms > 120 || this.noWatch) { this.slow = 0; return; } this.slow = Math.max(0, this.slow + (ms > 21 ? 1 : -0.6)); if (this.slow > 90) { this.slow = 0; const g = this.gfx; if (g.cost() < 11) { this.noWatch = true; return; } if (g.maxDpr > 1.5) g.maxDpr = 1.5; else if (g.glowOn) g.glowOn = false; else if (g.maxDpr > 1) g.maxDpr = 1; else { g.wavesOn = false; this.noWatch = true; } this.fx.max = Math.max(350, this.fx.max * 0.7); this.resize(); } }
 
     /* ---- Moving between screens ---- */
-    toTitle() { this._leave(); this.mode = 'title'; this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.title(); }
-    toMap() { this._leave(); this.mode = 'map'; this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.map(); }
+    toTitle() { this._leave(); this.mode = 'title'; this._frame3(); this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.title(); }
+    toMap() { this._leave(); this.mode = 'map'; this._frame3(); this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.map(); }
     _leave() { this.ui.close(); this.stage.token = null; this.game = null; this.later = null; document.querySelector('#flies').textContent = ''; }
 
     async play(id, { seed, help, resume } = {}) {
@@ -112,7 +138,7 @@
         case 'level': if (this.isOpen(id)) ui.before_level(LEVELS[id - 1], this._stuck(id)); break; case 'go': this.play(id, { help: !!d.help }); break;
         case 'next': ui.close(); ui.before_level(LEVELS[this.level.id], this._stuck(this.level.id + 1)); break; case 'new': this.play(this.level.id, { help: !!d.help }); break; case 'same': this.play(this.level.id, { seed: this.seed, help: this.help }); break;
         case 'skip': this.save.skipped[this.level.id] = true; this.store(); ui.close(); ui.before_level(LEVELS[this.level.id], false); break;
-        case 'settings': ui.pause(null); break; case 'pause': ui.pause(this.level, this.free); break;
+        case 'settings': ui.pause(null); break; case 'view': this.setView(!this.view3); break; case 'pause': ui.pause(this.level, this.free); break;
         case 'got': this.save.seen[this.level.teach.key] = true; this.store(); ui.close(); this._begin(); break;
         case 'shut': { const lost = this.over && this.mode === 'play'; ui.close(); if (lost) this.toMap(); break; }
         case 'hint': this.hint(); break; case 'burst': if (this.game && this.game.meter >= METER_MAX) this.turn('burst'); break; case 'mute': this.save.set.mute = !this.save.set.mute; if (!this.save.set.mute && !this.save.set.music && !this.save.set.sounds) { this.save.set.music = 0.7; this.save.set.sounds = 0.9; } this._apply(); this.store(); break; default:
@@ -122,7 +148,7 @@
 
     /* ---- Touch, mouse and keyboard ---- */
     _listen() {
-      const c = this.canvas, s = this.stage; let down = null; const spot = (e) => s.cellAt(e.clientX, e.clientY);
+      const c = this.canvas; let s = this.stage, down = null; this.onView = () => { s = this.stage; down = null; }; const spot = (e) => s.cellAt(e.clientX, e.clientY);
       c.addEventListener('pointerdown', (e) => {
         this.sound.unlock(); if (this.mode !== 'play' || !this.game || this.ui.open) return; this.later = null; if (s.busy || this.over) { this._hurry(); down = this.over ? null : { late: true, x: e.clientX, y: e.clientY }; return; } const i = spot(e); s.cursor = -1; if (i < 0 || !this.game._loose(i)) { s.picked = -1; return; } this.idle = 0;
         if (s.picked >= 0 && s.picked !== i && this._near(s.picked, i)) { const a = s.picked; s.picked = -1; this.turn('swap', a, i); return; } down = { i, x: e.clientX, y: e.clientY, was: s.picked === i }; const p = s.find(i); if (p) { s.hold(p); s._feel(p, 'joy', 400); down.p = p; } try { c.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no pointer to hold */ }
@@ -139,7 +165,7 @@
         if ((k === ' ' || k === 'Enter') && !button) { e.preventDefault(); if (s.busy || this.over) { this._hurry(); return; } const i = s.cursor; if (i < 0) { s.cursor = cells[Math.floor(cells.length / 2)]; return; } if (this.game.type[i] === TYPE.SPECIAL && s.picked < 0) { this.turn('tap', i); return; } if (this.game._loose(i)) { s.picked = s.picked === i ? -1 : i; this.sound.swap(); } return; }
         if (k === 'Escape') { if (s.picked >= 0) s.picked = -1; else this.act('pause'); } else if (k === 'h' || k === 'H') this.act('hint'); else if (k === 's' || k === 'S') this.act('burst'); else if (k === 'm' || k === 'M') this.act('mute');
       });
-      root.addEventListener('resize', () => this.resize()); document.addEventListener('visibilitychange', () => { this.sound.sleep(document.hidden); this.last = performance.now(); }); root.addEventListener('pointerdown', () => { document.body.classList.remove('keys'); this.sound.unlock(); }, true); c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.store(); root.location.reload(); });
+      root.addEventListener('resize', () => this.resize()); root.addEventListener('pagehide', () => { if (this.view3) this._mark('closed'); }); document.addEventListener('visibilitychange', () => { if (this.view3) this._mark(document.hidden ? 'closed' : 'open'); this.sound.sleep(document.hidden); this.last = performance.now(); }); root.addEventListener('pointerdown', () => { document.body.classList.remove('keys'); this.sound.unlock(); }, true); c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.store(); root.location.reload(); });
     }
     _tapped(i, again) { const s = this.stage; if (this.game.type[i] === TYPE.SPECIAL) this.turn('tap', i); else { s.picked = again ? -1 : i; if (!again) this.sound.swap(); } }
     _near(a, b) { const { W } = this.game.geo; return Math.abs(((a / W) | 0) - ((b / W) | 0)) + Math.abs((a % W) - (b % W)) === 1; }

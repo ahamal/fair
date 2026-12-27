@@ -9,7 +9,8 @@ Play it at [fair.ashween.com](https://fair.ashween.com).
 
 - 60 levels in six places, and Daydream, a mode you cannot lose
 - No purchases, adverts, lives or accounts
-- Plain JavaScript: no build step and no dependencies. All art and sound is made by code
+- Two ways to see it: a painted 2D view, and a 3D view you can switch to at any moment, even in the middle of a level
+- Plain JavaScript with no build step. All art and sound is made by code. The 3D view uses [three.js](https://threejs.org) (MIT licence), which is included and loads only when you choose 3D
 
 ## Run it
 
@@ -20,6 +21,7 @@ Open `game/index.html` in a browser.
 | Folder | What it holds |
 | --- | --- |
 | `game/` | The whole game. `engine.js` has the rules, `stage.js` and `fx.js` the movement, `scenes.js` and `life.js` the backgrounds, `synth.js` and `audio.js` the sound |
+| `game/three/` | The 3D view: `toy.js` has the shapes and the material, `world.js` the camera and light, `places.js` the six landscapes, `fx3.js` the effects |
 | `tools/` | Tests, simulated players that balance the levels, and the source of the report |
 | `Fairweather game design report.pdf` | The 30-page study the game was built from |
 
@@ -33,6 +35,8 @@ node tools/check-sound.js      # tuning and volume
 node tools/check-screen.js     # plays all 60 levels on the real screen
 node tools/check-flashes.js    # no more than three flashes a second (our own test, not a certified one)
 ```
+
+Add `3d` to the last two to test the 3D view.
 
 ## Put it online
 

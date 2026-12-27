@@ -40,7 +40,7 @@ h1, h2 { font-weight: 400; line-height: 1.15; text-wrap: balance }
 .cast { display: flex; justify-content: center }
 .cast span { width: clamp(48px, 13vmin, 104px); margin: 0 clamp(1px, .6vmin, 6px); animation: bob 3.4s ease-in-out infinite; animation-delay: calc(var(--n) * -.52s); filter: drop-shadow(0 8px 10px rgba(14, 20, 66, .28)) }
 .stack { display: grid; gap: 15px; justify-items: stretch; min-width: 236px }
-.corner { position: absolute; right: 18px; top: calc(18px + var(--safe-t)) }
+.corner { display: flex; gap: 12px; position: absolute; right: 18px; top: calc(18px + var(--safe-t)) }
 
 /* Map */
 #map { display: grid; grid-template-rows: auto 1fr; background: rgba(19, 27, 76, .5) }
@@ -167,3 +167,8 @@ body:not(.keys) .sheet .main:focus-visible { outline: none } .calm .fold .in, .c
 @media (max-width: 374px) { .btn { padding-left: 14px; padding-right: 14px } .pair { gap: 9px } .pair .btn { font-size: 16px } .side.b { gap: 10px } .pill { min-width: 80px; padding: 0 14px } .sun { width: 78px; height: 78px } .cast span { width: 42px; margin: 0 1px } .bar h1 { font-size: 20px } .land h2 { font-size: 22px } .land header { padding-left: 18px } .node { width: 48px; height: 48px; font-size: 19px } .hero { padding-left: 52px; padding-right: 52px } .body { padding-left: 16px; padding-right: 16px } .aims { gap: 7px } .aims li { padding-left: 6px; padding-right: 6px; font-size: 14.5px } .aims .n { flex-basis: 78px } .aims .n b { font-size: 34px } }
 .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } #title, #map, #play { grid-template-columns: minmax(0, 1fr) } .wide #play { grid-template-columns: clamp(150px, 20vw, 290px) minmax(0, 1fr) clamp(150px, 20vw, 290px) }
 .calm .you, .calm .mope .i { animation: none } @media (prefers-reduced-motion: reduce) { .you, .mope .i { animation: none } }
+
+/* The 3D view lies over the 2D canvas, which still receives every touch. */
+#c3 { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .38s } .three #c3 { opacity: 1 }
+.view b { font-weight: 400; font-size: 18px } .building #loading { opacity: 1; pointer-events: auto; transition: opacity .15s } .building #loading p { font-size: 0 } .building #loading p:after { content: "Building the world"; font-size: 17px }
+.note { position: fixed; top: calc(18px + var(--safe-t)); left: 50%; translate: -50% 0; width: max-content; max-width: min(90vw, 420px); padding: 13px 20px; border-radius: 20px; background: rgba(20, 29, 86, .94); font-size: 16px; text-align: center; box-shadow: 0 10px 26px rgba(10, 14, 50, .4); animation: drop .35s ease-out both, gone .4s 6s both; pointer-events: none; z-index: 5 }

@@ -198,6 +198,6 @@
   const inner = (name, mood) => { if (!DRAW[name]) throw new Error('No artwork called ' + name); return DRAW[name](mood); };
   const svg = (name, mood, attrs = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 108" ${attrs}>${inner(name, mood)}</svg>`;
 
-  FW.art = { inner, svg, logo, COLORS, INK, names: Object.keys(DRAW) };
+  FW.art = { inner, svg, face, logo, COLORS, INK, names: Object.keys(DRAW) };
   if (typeof module !== 'undefined' && module.exports) module.exports = FW;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

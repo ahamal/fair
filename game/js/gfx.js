@@ -293,6 +293,10 @@ precision mediump float; in vec2 vUv; uniform sampler2D uTex; out vec4 o; void m
     landAt(x, y, depth = 1) { const v = this.view, [ox, oy] = this._shift(depth, 0); return [this.w / 2 + (x - v.mid) * v.s + ox, this.h - (700 - y) * v.s + oy]; }
     _shift(depth) { return [-this.lean[0] * depth * 7 + Math.sin(this.drift / 9000 + depth) * depth * 2.4, -this.lean[1] * depth * 3]; }
 
+    /* While the 3D view is on, give the scenery's memory back. */
+    rest() { this.ticket = (this.ticket || 0) + 1; if (this.land) this.land.sheets.forEach((q) => this.gl.deleteTexture(q.tex)); this.land = null; this.place = null; for (const k in this.targets) { this.gl.deleteTexture(this.targets[k].tex); this.gl.deleteFramebuffer(this.targets[k].fb); } this.targets = {}; }
+    async wake(id) { this.resize(root.innerWidth, root.innerHeight); this.place = null; await this.setPlace(id); }
+
     setBoard(canvas) { if (this.board) this.gl.deleteTexture(this.board); this.board = canvas ? this.texture(canvas, false) : null; }
 
     resize(w, h) {
@@ -449,5 +453,5 @@ precision mediump float; in vec2 vUv; uniform sampler2D uTex; out vec4 o; void m
     }
   }
 
-  FW.Gfx = Gfx;
+  FW.Gfx = Gfx; FW.SKY_FS = SKY_FS; FW.WEATHER = WEATHER;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

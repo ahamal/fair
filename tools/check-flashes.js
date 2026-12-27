@@ -18,7 +18,7 @@ window.B8 = Array(8).fill('........'); window.put = (b, r, c, ch) => b.map((row,
 game.hold = true; game.store = () => {}; game.log = [];
 const GW = 64, GH = 48, cv = document.createElement('canvas'); cv.width = GW; cv.height = GH; const cx = cv.getContext('2d', { willReadFrequently: true });
 const lin = new Float32Array(256).map((_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-window.look = () => { cx.drawImage(game.canvas, 0, 0, GW, GH); const d = cx.getImageData(0, 0, GW, GH).data, L = new Float32Array(GW * GH); for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]]; return L; };
+window.look = () => { cx.drawImage((game.view3 || game).canvas, 0, 0, GW, GH); const d = cx.getImageData(0, 0, GW, GH).data, L = new Float32Array(GW * GH); for (let i = 0; i < L.length; i++) L[i] = 0.2126 * lin[d[i * 4]] + 0.7152 * lin[d[i * 4 + 1]] + 0.0722 * lin[d[i * 4 + 2]]; return L; };
 window.record = async (ms, stop) => { const f = []; for (let t = 0; t < ms && !(stop && stop()); t += 1000 / 60) { game.tick(1000 / 60); f.push(look()); await flush(); } return f; };
 window.flashes = (frames) => {
   const T = frames.length, sx = GW / innerWidth, sy = GH / innerHeight; let worst = 0, at = 0, swing = 0;
@@ -38,7 +38,7 @@ window.finale = async (id) => { const seen = {}; for (const l of FW.LEVELS) if (
 `;
 
 (async () => {
-  const page = await open(); await page.run(LAB); let bad = 0;
+  const page = await open(); if (process.argv.includes('3d')) await page.run('await game.setView(true)'); await page.run(LAB); let bad = 0;
   const show = (name, r) => { const ok = r.worst <= 3; if (!ok) bad++; console.log(`  ${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(16)} ${r.worst} in the busiest second${r.worst ? ` (from ${r.at} s)` : ''}`.padEnd(62) + `biggest swing of a patch ${r.swing}   whole screen ${r.low} to ${r.high}`); };
   const pairs = [['Double Rainbow', '%', '%'], ['Monsoon', '%', '@'], ['Jet Stream', '%', '-'], ['Starfall', '%', '*'], ['Supercell', '@', '@'], ['Squall', '-', '@'], ['Crosswind', '-', '|'], ['Meteor Shower', '*', '*'], ['Storm Chaser', '*', '@'], ['Tailwind', '-', '*']];
   for (const world of [4, 0]) { console.log(world ? 'On the darkest place' : 'On the brightest place'); for (const [n, a, b] of pairs) show(n, await page.run(`return lab(put(put(B8,4,3,'${a}'),4,4,'${b}'),[[4,3],[4,4]],${world})`)); for (const [n, k] of [['Prism', '%'], ['Thunderhead', '@'], ['Gust', '-'], ['Comet', '*']]) show(n, await page.run(`return lab(put(B8,4,3,'${k}'),[[4,3]],${world})`)); }
