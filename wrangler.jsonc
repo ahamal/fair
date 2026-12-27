@@ -3,7 +3,11 @@
   // To put a new version online: npx wrangler deploy
   "name": "fairweather",
   // The game's own address. Cloudflare makes the DNS record and the certificate for it.
-  "routes": [{ "pattern": "fairweather.ashween.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "fair.ashween.com", "custom_domain": true },
+    // The first address. The page sends visitors on to the one above.
+    { "pattern": "fairweather.ashween.com", "custom_domain": true }
+  ],
   "workers_dev": true,
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./game" }

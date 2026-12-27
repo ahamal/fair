@@ -3,7 +3,7 @@
 A match-3 puzzle game for the browser. Swap little weather sprites, set off winds, comets,
 thunder and rainbows, and bring the colour back to six grey skies.
 
-Play it at [fairweather.ashween.com](https://fairweather.ashween.com).
+Play it at [fair.ashween.com](https://fair.ashween.com).
 
 ![Fairweather](game/preview.jpg)
 
