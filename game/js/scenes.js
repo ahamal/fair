@@ -305,6 +305,7 @@
 
   Object.assign(SCENES.dawn, { look: 940 }); Object.assign(SCENES.harbour, { look: 940 }); Object.assign(SCENES.frost, { look: 960 }); Object.assign(SCENES.cliffs, { look: 1000 }); Object.assign(SCENES.storm, { look: 1000 }); Object.assign(SCENES.aurora, { look: 960 });
 
+  FW.brush = { blob, poly, line, down, shine, fade, mix, dice, along, tree, fir, house, lighthouse, boat, lamp, rock, peaks, flower };
   FW.scenes = SCENES;
   FW.sheetTop = topOf; FW.sheetFloor = FLOOR; FW.nightGround = T.nightMid;
   FW.paintSheet = sheet;

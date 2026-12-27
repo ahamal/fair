@@ -27,7 +27,7 @@
   <div class="cast" aria-hidden="true">${KINDS.map((k, i) => `<span style="--n:${i}">${art.svg(k, i % 3 ? 'calm' : 'joy')}</span>`).join('')}</div>
   <div class="stack"><button class="btn big" data-do="continue"><span></span></button><div class="pair"><button class="btn soft" data-do="map">Map</button><button class="btn soft" data-do="daydream">Daydream</button></div><p class="so-far"></p></div>
   <div class="corner"><button class="round view" data-do="view" aria-label="Switch to 3D"><b>3D</b></button><button class="round" data-do="settings" aria-label="Settings">${icon('gear')}</button></div></section>
-<section id="map" class="screen" hidden><header class="bar"><button class="round" data-do="title" aria-label="Back to the title">${icon('close')}</button><h1>The six skies</h1><span class="total chip"></span></header><div class="lands"></div></section>
+<section id="map" class="screen" hidden><header class="bar"><button class="round" data-do="title" aria-label="Back to the title">${icon('close')}</button><h1>The six skies</h1><span class="total chip"></span></header><div class="atlas"><canvas aria-hidden="true"></canvas><div class="world"></div></div><footer><p class="told"></p><button class="btn soft" data-do="whole">Whole map</button></footer></section>
 <section id="play" class="screen" hidden>
   <div class="side a"><button class="round" data-do="pause" aria-label="Pause">${icon('pause')}</button><h1 class="name"></h1><div class="card goals"><ul></ul><div class="moves"><b>0</b><span>moves</span></div></div><div class="track" aria-hidden="true"><i></i>${[1, 2, 3].map((n) => `<em data-n="${n}">${icon('star')}</em>`).join('')}</div></div>
   <div id="slot"></div>
@@ -49,21 +49,13 @@
     title() { const { app } = this, n = app.nextLevel(), saved = app.save.now; $('[data-do=continue] span').textContent = saved ? `Continue level ${saved.id}` : Object.keys(app.save.stars).length ? `Play level ${n}` : 'Play'; const got = Object.values(app.save.stars).reduce((a, b) => a + b, 0); $('.so-far').innerHTML = got ? `${icon('star')} ${got} of ${FW.LEVELS.length * 3} stars` : ''; this.screen('title'); }
 
     /* ---- The map ---- */
-    map() {
-      const { app } = this, box = $('.lands'), stars = app.save.stars; box.innerHTML = FW.WORLDS.map((w, i) => {
-        const list = FW.LEVELS.slice(i * 10, i * 10 + 10), got = list.reduce((a, l) => a + (stars[l.id] || 0), 0), done = list.filter((l) => stars[l.id]).length;
-        return `<section class="land" style="--grey:${(1 - done / 10).toFixed(2)}" aria-label="${w.name}"><div class="pic" data-pic="${w.id}" aria-hidden="true"></div><header><div><h2>${w.name}</h2><p>${done === 10 ? 'Every colour is back.' : w.line}</p></div><span class="chip">${icon('star')} ${got}<small>of 30</small></span></header><svg class="trail" aria-hidden="true"><path class="all"/><path class="walked"/></svg><ol>${list.map((l, n) => { const open = app.isOpen(l.id), s = stars[l.id] || 0; return `<li style="--k:${n}"><button class="node ${s ? 'done' : open ? 'open' : 'shut'} ${l.id === app.nextLevel() ? 'here' : ''}" data-do="level" data-id="${l.id}" ${open ? '' : 'disabled'} aria-label="Level ${l.id}, ${l.name}. ${open ? (s ? s + ' of 3 stars' : 'Not won yet') : 'Locked'}">${open ? l.id : icon('lock')}${l.id === app.nextLevel() ? `<span class="you">${icon('sun', 'joy')}</span>` : ''}<span class="st">${[1, 2, 3].map((k) => `<i class="${k <= s ? 'on' : ''}">${icon('star')}</i>`).join('')}</span></button></li>`; }).join('')}</ol></section>`;
-      }).join('');
-      const total = Object.values(stars).reduce((a, b) => a + b, 0); $('.total').innerHTML = `${icon('star')} ${total}`; this.screen('map'); const here = $('.node.here'); if (here) here.scrollIntoView({ block: 'center' }); this._trails(); this._pictures();
-    }
-    /* The path from level to level, golden as far as you have walked. */
-    _trails() { for (const land of document.querySelectorAll('.land')) { const box = land.getBoundingClientRect(), all = [...land.querySelectorAll('.node')], P = all.map((n) => { const q = n.parentNode.getBoundingClientRect(); return [q.left + q.width / 2 - box.left, q.top + q.height / 2 - box.top]; }), curve = (p) => p.map(([x, y], i) => { if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`; const [a, b] = p[i - 1], turn = Math.abs(x - a) < 8; return turn ? `C${a + 46} ${b + 12} ${x + 46} ${y - 12} ${x} ${y}` : `C${((a + x) / 2).toFixed(1)} ${b.toFixed(1)} ${((a + x) / 2).toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`; }).join(''), n = all.filter((q) => !q.classList.contains('shut')).length; $('.all', land).setAttribute('d', curve(P)); $('.walked', land).setAttribute('d', n > 1 ? curve(P.slice(0, n)) : ''); } }
-    /* Paint the map's six pictures once, the one on show first, then keep them. */
+    map(trip) { const total = Object.values(this.app.save.stars).reduce((a, b) => a + b, 0); $('.total').innerHTML = `${icon('star')} ${total}`; this.screen('map'); this.atlas = this.atlas || new FW.Atlas(this.app); this.atlas.open(trip); }
+    /* Paint a picture of each place for the tops of the cards, the one on show first, then the map. */
     async _pictures() {
       this.views = this.views || {}; const now = FW.WORLDS.findIndex((w) => w.id === this.app.world), list = FW.WORLDS.map((w, i) => [Math.abs(i - now), w.id]).sort((a, b) => a[0] - b[0]); for (const [, id] of list) if (this.views[id]) this._hang(id); if (this.painting) return; this.painting = true;
-      try { for (const [, id] of list) { if (this.views[id]) continue; const cv = document.createElement('canvas'), wide = root.innerWidth > 760; cv.width = Math.min(1600, Math.round(1200 * Math.min(1.35, (wide ? 0.95 : 0.62) * (root.devicePixelRatio || 1)))); cv.height = Math.round((cv.width * 640) / 1200); await FW.paintPlace(cv, id); this.views[id] = cv; this._hang(id); } } finally { this.painting = false; }
+      try { for (const [, id] of list) { if (this.views[id]) continue; const cv = document.createElement('canvas'), wide = root.innerWidth > 760; cv.width = Math.min(1600, Math.round(1200 * Math.min(1.35, (wide ? 0.95 : 0.62) * (root.devicePixelRatio || 1)))); cv.height = Math.round((cv.width * 640) / 1200); await FW.paintPlace(cv, id); this.views[id] = cv; this._hang(id); } } finally { this.painting = false; } this.atlas = this.atlas || new FW.Atlas(this.app); this.atlas.prepare();
     }
-    _hang(id) { const box = document.querySelector(`[data-pic="${id}"]`); if (box && !box.firstChild) box.append(this.views[id]); this._hero(); }
+    _hang() { this._hero(); }
 
 
     /* ---- During play ---- */
@@ -103,7 +95,7 @@
 
     before_level(l, help) {
       const best = this.app.save.stars[l.id] || 0, tag = l.tag === 'hard' ? '<p class="tag hard">Hard level</p>' : l.tag === 'relief' ? '<p class="tag easy">Take it easy</p>' : l.tag === 'finale' ? '<p class="tag">A Grey One is waiting</p>' : '';
-      this.sheet(`<button class="round x" data-do="shut" aria-label="Close">${icon('close')}</button>${tag}<ul class="aims">${l.goals.map((g) => `<li>${goalIcon(g)}<span>${goalText(g, l)}</span></li>`).join('')}<li class="n"><b>${l.moves}</b><span>moves</span></li></ul><button class="btn big main wide-b" data-do="go" data-id="${l.id}">Play</button>${help ? `<button class="btn soft wide-b" data-do="go" data-id="${l.id}" data-help="1">Start with a Tailwind</button><p class="fine">A free gust and thunderhead. It costs nothing and changes nothing else.</p>` : ''}`, 'mid', 'shut', { place: FW.WORLDS[l.world].id, small: `Level ${l.id}`, title: l.name, more: `<div class="mini">${[1, 2, 3].map((k) => `<i class="${k <= best ? 'on' : ''}">${icon('star')}</i>`).join('')}</div>` });
+      this.sheet(`<button class="round x" data-do="shut" aria-label="Close">${icon('close')}</button>${tag}<ul class="aims">${l.goals.map((g) => `<li>${goalIcon(g)}<span>${goalText(g, l)}</span></li>`).join('')}<li class="n"><b>${l.moves}</b><span>moves</span></li></ul><button class="btn big main wide-b" data-do="go" data-id="${l.id}">Play</button>${help ? `<button class="btn soft wide-b" data-do="go" data-id="${l.id}" data-help="1">Start with a Tailwind</button><p class="fine">A free gust and thunderhead. It costs nothing and changes nothing else.</p>` : ''}`, 'mid', 'shut', { place: FW.WORLDS[l.world].id, small: `${FW.WORLDS[l.world].name} · Level ${l.id}`, title: l.name, more: `<div class="mini">${[1, 2, 3].map((k) => `<i class="${k <= best ? 'on' : ''}">${icon('star')}</i>`).join('')}</div>` });
     }
     teach(t) { this.sheet(`<div class="pic">${teachPic(t.key)}</div><h2>${t.title}</h2><p>${t.text}</p><button class="btn big main" data-do="got">Got it</button>`, 'mid teach', 'got'); this.say(`${t.title}. ${t.text}`); }
     won(l, stars, score, best) {
@@ -126,5 +118,5 @@
     }
   }
 
-  FW.Ui = Ui; FW.goalKey = goalKey; FW.el = el;
+  FW.Ui = Ui; FW.icon = icon; FW.goalKey = goalKey; FW.el = el;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

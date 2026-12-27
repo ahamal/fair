@@ -10,6 +10,7 @@ module.exports = async function open({ url = GAME, w = 1024, h = 768, dpr = 2, p
   if (!CHROME) throw new Error('Google Chrome was not found. Set CHROME to its path.');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fairweather-'));
   const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars', '--autoplay-policy=no-user-gesture-required', `--window-size=${w},${h}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  process.on('exit', () => chrome.kill()); for (const s of ['SIGINT', 'SIGTERM', 'SIGALRM', 'SIGHUP', 'SIGPIPE']) process.once(s, () => process.exit(1)); // never leave a browser behind
   const address = await new Promise((resolve, reject) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/\S+/); if (m) resolve(m[0]); }); chrome.on('exit', () => reject(new Error('Chrome closed: ' + s.slice(-300)))); });
   const ws = new WebSocket(address); await new Promise((r) => { ws.onopen = r; });
   let n = 0, session; const waiting = new Map(), logs = [], requests = [];

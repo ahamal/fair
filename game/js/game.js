@@ -34,7 +34,7 @@
       this.resize(); const n = this.save.now ? this.save.now.id : this.nextLevel(); this.world = WORLDS[LEVELS[n - 1].world].id; this.sound.world = this.world;
       await Promise.all([this.gfx.load(), this.gfx.setPlace(this.world)]); this.sound.prepare(); this.toTitle(); const fell = this._fell(); if (this.save.set.view3 && !fell) await this.setView(true, true); document.body.classList.add('ready'); if (fell) this.ui.note('3D closed unexpectedly last time, so the game is back in 2D. You can switch it on again.'); root.requestAnimationFrame((t) => this.frame(t)); setTimeout(() => this.ui._pictures(), 1200); // the pictures for the map and the cards
     }
-    resize() { const w = root.innerWidth, h = root.innerHeight; document.body.classList.toggle('wide', w / h > 1.12); this.gfx.resize(w, h); if (this.game && !this.ui_hidden()) this.stage.layout(this.slot()); if (this.mode === 'map') this.ui._trails(); this._frame3(); }
+    resize() { const w = root.innerWidth, h = root.innerHeight; document.body.classList.toggle('wide', w / h > 1.12); this.gfx.resize(w, h); if (this.game && !this.ui_hidden()) this.stage.layout(this.slot()); if (this.ui.atlas) this.ui.atlas.resize(); this._frame3(); }
     /* ---- 2D and 3D: two ways to see the same game ---- */
     async setView(on, quiet) {
       if (this.switching || !!this.view3 === !!on) { this.save.set.view3 = !!on && !this.switching; this.ui.viewSet(!!this.view3); return; } this.switching = true; const body = document.body;
@@ -69,6 +69,7 @@
     }
     /* One step of everything. Tests call this directly. */
     tick(dt, raw = dt) {
+      if (this.mode === 'map' && this.ui.atlas) { this.ui.atlas.tick(dt); this.ui.tick(dt); return; } // the map covers everything
       this.frames++; const g = this.gfx, ease = 1 - Math.exp(-dt / 700); g.clear += (this.clearTo - g.clear) * ease; g.warm += (this.warmTo - g.warm) * (1 - Math.exp(-dt / 420));
       if (this.later && this.game && !this.stage.busy) { const l = this.later, i = this.stage.cellAt(l.x, l.y); this.later = null; if (performance.now() - l.t < 450 && i >= 0 && !this.over && !this.ui.open && this.game._loose(i)) this._tapped(i, false); }
       if (this.slowFor > 0) { this.slowFor -= dt; if (this.slowFor <= 0) this.stage.clock.speed = 1; }
@@ -82,8 +83,11 @@
 
     /* ---- Moving between screens ---- */
     toTitle() { this._leave(); this.mode = 'title'; this._frame3(); this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.title(); }
-    toMap() { this._leave(); this.mode = 'map'; this._frame3(); this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.map(); }
-    _leave() { this.ui.close(); this.stage.token = null; this.game = null; this.later = null; document.querySelector('#flies').textContent = ''; }
+    toMap(trip) { this._leave(); this.mode = 'map'; this._frame3(); this.clearTo = 1; this.warmTo = 0; this.sound.setMood('menu'); this.ui.map(trip); }
+    /* On to the next level by way of the map, so you see how far you have come. */
+    onward() { const from = this.level.id, fresh = !!this.fresh; this.fresh = false; this.toMap({ from, fresh }); }
+    arrived(id) { if (this.mode === 'map') this.ui.before_level(LEVELS[id - 1], this._stuck(id)); }
+    _leave() { this.ui.close(); this.stage.token = null; this.game = null; this.later = null; if (this.ui.atlas) this.ui.atlas.close(); document.querySelector('#flies').textContent = ''; }
 
     async play(id, { seed, help, resume } = {}) {
       const level = LEVELS[id - 1], list = (FW.STARTS && FW.STARTS[id]) || [id * 7 + 1]; let pick = seed; if (pick === undefined) { do pick = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && pick === this.lastSeed); }
@@ -118,7 +122,7 @@
 
     async _win() {
       const g = this.game, l = this.level, s = this.stage; this.over = true; this.save.now = null; this.clearTo = 1; this.warmTo = 0.85; this.ui.word('Golden Hour', 'gold'); s.joy = true; this.sound.gold(); s.clock.speed = 0.3; this.slowFor = 420; this.skip = false;
-      const res = g.finale(), stars = 1 + (g.score >= l.stars[1] ? 1 : 0) + (g.score >= l.stars[2] ? 1 : 0), best = g.score > (this.save.best[l.id] || 0); this.save.stars[l.id] = Math.max(stars, this.save.stars[l.id] || 0); if (best) this.save.best[l.id] = g.score; this.save.losses[l.id] = 0; this.store();
+      const res = g.finale(), stars = 1 + (g.score >= l.stars[1] ? 1 : 0) + (g.score >= l.stars[2] ? 1 : 0), best = g.score > (this.save.best[l.id] || 0); this.fresh = !this.isOpen(l.id + 1) || !this.save.stars[l.id]; this.save.stars[l.id] = Math.max(stars, this.save.stars[l.id] || 0); if (best) this.save.best[l.id] = g.score; this.save.losses[l.id] = 0; this.store();
       this.fx.confetti(this.gfx.w, -20, 90); await s.clock.wait(520); if (this.game !== g) return; const show = s.play(res); if (this.skip) s.skip(); await show; if (this.game !== g) return; this.ui.moves(0); this.ui.score(g.score); await s.clock.wait(260); if (this.game !== g) return; this.fx.confetti(this.gfx.w, -20, 60); this.ui.won(l, stars, g.score, best);
     }
     /* Touching the board jumps to the end of a chain, and skips the celebration after a win. */
@@ -134,10 +138,10 @@
     act(what, d = {}) {
       const id = +d.id, ui = this.ui; switch (what) {
         case 'continue': { const n = this.save.now; if (n) this.play(n.id, { seed: n.seed, help: n.help, resume: n.log }); else ui.before_level(LEVELS[this.nextLevel() - 1], this._stuck(this.nextLevel())); break; }
-        case 'map': this.toMap(); break; case 'title': this.toTitle(); break; case 'daydream': this.dream(); break; case 'place': this.dream((this.dreamAt || 0) + 1); break;
+        case 'map': this.toMap(this.over && this.fresh && this.level.id === LEVELS.length ? { from: this.level.id } : undefined); break; case 'title': this.toTitle(); break; case 'daydream': this.dream(); break; case 'place': this.dream((this.dreamAt || 0) + 1); break;
         case 'level': if (this.isOpen(id)) ui.before_level(LEVELS[id - 1], this._stuck(id)); break; case 'go': this.play(id, { help: !!d.help }); break;
-        case 'next': ui.close(); ui.before_level(LEVELS[this.level.id], this._stuck(this.level.id + 1)); break; case 'new': this.play(this.level.id, { help: !!d.help }); break; case 'same': this.play(this.level.id, { seed: this.seed, help: this.help }); break;
-        case 'skip': this.save.skipped[this.level.id] = true; this.store(); ui.close(); ui.before_level(LEVELS[this.level.id], false); break;
+        case 'next': this.onward(); break; case 'land': ui.atlas.land(id); break; case 'whole': ui.atlas.toggle(); break; case 'new': this.play(this.level.id, { help: !!d.help }); break; case 'same': this.play(this.level.id, { seed: this.seed, help: this.help }); break;
+        case 'skip': this.save.skipped[this.level.id] = true; this.store(); this.fresh = false; this.onward(); break;
         case 'settings': ui.pause(null); break; case 'view': this.setView(!this.view3); break; case 'pause': ui.pause(this.level, this.free); break;
         case 'got': this.save.seen[this.level.teach.key] = true; this.store(); ui.close(); this._begin(); break;
         case 'shut': { const lost = this.over && this.mode === 'play'; ui.close(); if (lost) this.toMap(); break; }
@@ -160,7 +164,7 @@
       const up = () => { if (!down) return; if (down.late) { this.later = { x: down.x, y: down.y, t: performance.now() }; down = null; return; } const { i, p, was } = down; down = null; if (p) s.drop(p); if (!this.game || s.busy) return; this._tapped(i, was); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { if (down && down.p) s.drop(down.p); down = null; });
 
       root.addEventListener('keydown', (e) => { document.body.classList.add('keys');
-        if (e.metaKey || e.ctrlKey || e.altKey) return; this.sound.unlock(); const k = e.key, ui = this.ui; if (ui.open) { if (k === 'Escape' && ui.back) this.act(ui.back); return; } if (this.mode === 'map' && k === 'Escape') { this.toTitle(); return; } if (this.mode !== 'play' || !this.game) return; const on = document.activeElement, button = on && on.tagName === 'BUTTON'; const { W, H, real, cells } = this.game.geo, step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[k];
+        if (e.metaKey || e.ctrlKey || e.altKey) return; this.sound.unlock(); const k = e.key, ui = this.ui; if (ui.open) { if (k === 'Escape' && ui.back) this.act(ui.back); return; } if (this.mode === 'map') { const m = ui.atlas; if (m && m.box.classList.contains('trip')) { if (k === ' ' || k === 'Enter' || k === 'Escape') { e.preventDefault(); m.skip(); } } else if (k === 'Escape') this.toTitle(); return; } if (this.mode !== 'play' || !this.game) return; const on = document.activeElement, button = on && on.tagName === 'BUTTON'; const { W, H, real, cells } = this.game.geo, step = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[k];
         if (step) { e.preventDefault(); if (button) on.blur(); if (s.cursor < 0) { s.cursor = cells[Math.floor(cells.length / 2)]; return; } let r = (s.cursor / W) | 0, q = s.cursor % W; const next = () => { r += step[0]; q += step[1]; return r >= 0 && q >= 0 && r < H && q < W; }; if (s.picked >= 0) { if (next() && real[r * W + q]) { const a = s.picked; s.picked = -1; s.cursor = r * W + q; this.turn('swap', a, r * W + q); } return; } while (next()) if (real[r * W + q]) { s.cursor = r * W + q; break; } return; }
         if ((k === ' ' || k === 'Enter') && !button) { e.preventDefault(); if (s.busy || this.over) { this._hurry(); return; } const i = s.cursor; if (i < 0) { s.cursor = cells[Math.floor(cells.length / 2)]; return; } if (this.game.type[i] === TYPE.SPECIAL && s.picked < 0) { this.turn('tap', i); return; } if (this.game._loose(i)) { s.picked = s.picked === i ? -1 : i; this.sound.swap(); } return; }
         if (k === 'Escape') { if (s.picked >= 0) s.picked = -1; else this.act('pause'); } else if (k === 'h' || k === 'H') this.act('hint'); else if (k === 's' || k === 'S') this.act('burst'); else if (k === 'm' || k === 'M') this.act('mute');
