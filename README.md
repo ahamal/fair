@@ -21,7 +21,7 @@ Open `game/index.html` in a browser.
 | Folder | What it holds |
 | --- | --- |
 | `game/` | The whole game. `engine.js` has the rules, `stage.js` and `fx.js` the movement, `scenes.js` and `life.js` the backgrounds, `synth.js` and `audio.js` the sound |
-| `game/three/` | The 3D view: `toy.js` has the shapes and the material, `world.js` the camera and light, `places.js` the six landscapes, `fx3.js` the effects |
+| `game/three/` | The 3D view: `toy.js` has the shapes and the material, `world.js` the camera and light, `places.js` the six landscapes, `fx3.js` and `show.js` the effects |
 | `tools/` | Tests, simulated players that balance the levels, and the source of the report |
 | `Fairweather game design report.pdf` | The 30-page study the game was built from |
 

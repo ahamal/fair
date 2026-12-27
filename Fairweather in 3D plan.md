@@ -170,4 +170,15 @@ All of steps 1 to 5 are done. What turned out differently:
 
 Measured on an M1 computer: 9 ms a frame at 1440 by 900 on a sharp screen and 4 ms at phone size when the computer is otherwise idle, about double when it is busy. All 60 levels were won in 3D by a simulated player with no errors and no wrong pictures. It also ran in Safari on a simulated iPhone 16 Pro.
 
+## 14. Second version: the show moves to the board, 27 December 2026
+
+The first version put too much of its spectacle into the scenery, and its effects were mostly the 2D ones with depth. This version gives the board and the sprites effects of their own (`three/show.js`).
+
+- **A board with a body.** Every tile is a block on springs. Hits run through the board as waves, tiles turn over, and the whole board rocks.
+- **Sprites break into themselves.** Each is cut into up to nine pieces that tumble, bounce and sometimes fly past the camera. Each kind also has its own ending: flares, a splash, a whirl of leaves, stardust, ribbons, fluff.
+- **A lens that opens.** In big moments the camera goes close and wide while the board stays the same size, so things coming towards you grow enormously. This replaces rule 3 and the 5% zoom limit in section 4: the camera is still while you think, but swings by up to about 30 degrees when something goes off. *Screen shake* or *Full effects* turned off keeps it still.
+- **New specials.** A tornado that lifts sprites up its funnel, a storm that pulls them off the board before it strikes, comets on burning cloud that leave a crater, a prism you walk around.
+- **New pairs.** Two specials rise, circle and slam together first. The Squall is now one giant tornado, which the first version was missing.
+- **Steadier than it sounds.** The camera keeps to one side per moment, and darkness lingers between hits. Both came out of the flash test.
+
 Research notes: `research_notes/Fairweather in 3D/` (tools, effects, play and comfort).
