@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fairweather</title>
+<meta name="claude:search" content="Fairweather is a match-3 puzzle game played in the browser. Swap little weather sprites (sun, raindrop, leaf, moon, kite, cloud) to line up three or more, set off winds, comets, thunder and rainbows, and clear a grey sky across 60 levels in six places. Bright cartoon artwork, animated skies, music that follows play, a level map, and an endless relaxed mode. Also called a tile-matching or swap puzzle.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Match little weather sprites and bring the colour back to six grey skies.">
+<meta name="theme-color" content="#3a4a94">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fairweather">
+<meta property="og:description" content="Match little weather sprites and bring the colour back to six grey skies.">
+<meta property="og:url" content="https://fairweather.ashween.com/">
+<meta property="og:image" content="https://fairweather.ashween.com/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fairweather">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c" aria-label="The game board"></canvas>
+<div id="ui"></div>
+<div id="loading"><span></span><p>Checking the weather</p></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="wa" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#fffef2"/><stop offset=".55" stop-color="#ffe06a"/><stop offset="1" stop-color="#ff9d3c"/></linearGradient>
+  <linearGradient id="wb" x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stop-color="#ffffff"/><stop offset=".6" stop-color="#c9f4ff"/><stop offset="1" stop-color="#7fb8ff"/></linearGradient>
+</defs></svg>
+<script src="js/engine.js"></script>
+<script src="js/balance.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/starts.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/life.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script>
+  (function () {
+    function fail(e) { document.querySelector('#loading').innerHTML = '<p>Sorry, the game could not start. ' + (e && e.message ? e.message : '') + '</p>'; }
+    try { var app = new FW.App(); window.game = app; app.start().catch(fail); } catch (e) { fail(e); }
+  })();
+</script>
+</body>
+</html>
